@@ -14,7 +14,7 @@ async function api(path, method, body) {
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   let resp;
   try { resp = await fetch(API + path, opt); }
-  catch (e) { throw new Error('未连接到后台服务，请先双击运行「一键启动.bat」'); }
+  catch (e) { throw new Error('未连接到后台服务，请先双击运行「汽水音乐下载助手.exe」'); }
   let data = null;
   try { data = await resp.json(); } catch (e) {}
   if (!resp.ok || !data || data.ok === false) throw new Error((data && data.error) || ('HTTP ' + resp.status));
@@ -95,7 +95,7 @@ function applyOffline(err) {
   $('offline').classList.remove('hidden');
   $('btnSync').disabled = true;
   $('btnGo').disabled = true;
-  if (err) $('offline').querySelector('.banner-text').textContent = '双击项目目录下的「一键启动.bat」，等后台服务启动后点「重试连接」。';
+  if (err) $('offline').querySelector('.banner-text').textContent = '双击项目目录下的「汽水音乐下载助手.exe」，等程序启动后点「重试连接」。';
 }
 
 async function refreshStatus() {

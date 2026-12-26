@@ -6,8 +6,9 @@
 
 - Windows 10 / 11 x64，本机已安装并登录汽水音乐 PC 客户端（`SodaMusic.exe`，常见安装目录 `D:\Soda Music\<版本>\`）
 - 需要下载 VIP 曲目时，用户账号需有对应会员权益
-- 不要求预装 Node.js：`scripts/ensure-node.ps1` 会自动找 Node 22+，找不到就下载便携版到 `%LOCALAPPDATA%\qishui-downloader\node\`
-- 不需要管理员权限；只监听 `127.0.0.1:18900`
+- 用户入口是一个桌面程序 `汽水音乐下载助手.exe`（.NET Framework 4.7.2，Win10/11 自带，无需安装任何运行时）
+- 不要求预装 Node.js：桌面程序会先找系统里已有的 Node 22+（缓存目录 / PATH / 常见安装目录），找不到就自动下载免安装版到 `%LOCALAPPDATA%\qishui-downloader\node\`
+- 不需要管理员权限；服务只监听 `127.0.0.1:18900`
 
 ## 部署步骤（按顺序执行）
 
@@ -17,50 +18,81 @@
    ```
    若没有 git：下载仓库 ZIP 到 `D:\qishui-downloader` 并解压。若压缩包来自网络，先解除锁定：
    ```powershell
-   Get-ChildItem D:\qishui-downloader -Recurse -Include *.bat,*.ps1,*.node,*.dll | Unblock-File
+   Get-ChildItem D:\qishui-downloader -Recurse -Include *.exe,*.node,*.dll | Unblock-File
    ```
 
-2. **启动服务并自检**
-   ```bat
-   cd /d D:\qishui-downloader
-   set QISHUI_NO_BROWSER=1 && 一键启动.bat
+2. **启动桌面程序并等待就绪**
+
+   双击 `D:\qishui-downloader\汽水音乐下载助手.exe`，或在 PowerShell 里：
+   ```powershell
+   $env:QISHUI_NO_BROWSER = 1   # 可选：禁止程序自动弹浏览器，交给第 4 步统一打开
+   Start-Process -FilePath "D:\qishui-downloader\汽水音乐下载助手.exe"
    ```
-   等待脚本返回 0，然后验证：
-   ```bat
-   curl -s http://127.0.0.1:18900/api/ping
-   curl -s http://127.0.0.1:18900/api/status
-   curl -s -o NUL -w "%{http_code}" http://127.0.0.1:18900/
+   程序窗口会自动完成：检查运行环境 → （首次）下载约 30 MB 便携版 Node → 启动本地服务 → 读取登录态 → 就绪后打开页面。
+   **首次启动且机器上没有 Node 时，下载可能需要 1–3 分钟**，轮询等待服务就绪（最多 180 秒）：
+   ```powershell
+   $ok = $false
+   for ($i = 0; $i -lt 90; $i++) {
+     try { $r = Invoke-RestMethod http://127.0.0.1:18900/api/ping -TimeoutSec 2; if ($r.ok) { $ok = $true; break } } catch {}
+     Start-Sleep -Seconds 2
+   }
+   $ok
    ```
-   - `/api/ping` 返回 `{"ok":true,...}`；`/` 返回 `200`（下载页面）
+   就绪后验证：
+   ```powershell
+   Invoke-RestMethod http://127.0.0.1:18900/api/ping
+   Invoke-RestMethod http://127.0.0.1:18900/api/status
+   curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:18900/
+   ```
+   - `/api/ping` 返回 `ok: true`、`name: qishui-downloader-helper`；`/` 返回 `200`（下载页面）
    - `/api/status` 里 `session.synced` 表示会员登录态是否已同步
 
+   > 无桌面会话的兜底：如果当前会话无法显示 GUI，可先确认便携版 Node 已存在
+   > （`%LOCALAPPDATA%\qishui-downloader\node\node.exe`，没有就装 Node 22 LTS：`winget install OpenJS.NodeJS.LTS`），
+   > 然后直接拉起服务：`Start-Process -WindowStyle Hidden -FilePath "<node.exe>" -ArgumentList '"D:\qishui-downloader\server\server.js"' -WorkingDirectory "D:\qishui-downloader\server"`。
+   > 这种方式下没有窗口，需要用户自己访问 `http://127.0.0.1:18900/`。
+
 3. **同步会员登录态（`session.synced` 为 `false` 时）**
-   - 必须让用户**彻底退出**汽水音乐客户端：托盘图标右键 → 退出，或 `taskkill /IM SodaMusic.exe /F`；用 `tasklist | findstr /I SodaMusic` 确认无残留
-   - 执行同步（二选一）：
-     - 非交互方式：`POST http://127.0.0.1:18900/api/session/sync`（或 `node scripts/cli.js --sync`，node 路径见下方「启动服务」同一套解析方式）
-     - 交互方式：运行 `cmd /c 同步登录态.bat`，它会循环等待用户彻底退出客户端后再同步
+   - 必须让汽水音乐客户端**彻底退出**：托盘图标右键 → 退出，或 `taskkill /IM SodaMusic.exe /F`；用 `tasklist /FI "IMAGENAME eq SodaMusic.exe"` 确认无残留
+   - 非交互同步（推荐）：
+     ```powershell
+     Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18900/api/session/sync -ContentType 'application/json' -Body '{}'
+     ```
+     或走 CLI：`& "$env:LOCALAPPDATA\qishui-downloader\node\node.exe" D:\qishui-downloader\scripts\cli.js --sync`
+   - 交互方式：让用户在那个程序窗口点「同步登录态」（客户端在运行的话程序会弹提示引导用户先退出）
    - 再查 `/api/status`，确认 `session.synced == true` 且 `session.count > 0`
    - 完成后可让用户重新打开汽水音乐（不影响已同步的登录态）
-   - 可选：同步前先 `taskkill /IM SodaMusic.exe /F`；同步后再用 `explorer.exe shell:AppsFolder` 等方式或用户手动重新打开客户端
 
 4. **打开页面交付给用户**
-   ```bat
-   start "" http://127.0.0.1:18900/
+   ```powershell
+   Start-Process "http://127.0.0.1:18900/"
    ```
-   告诉用户：粘贴汽水音乐分享链接 → 选音质 → 点「下载这首歌」；文件保存在 `%USERPROFILE%\Music\汽水音乐下载\`
+   告诉用户：程序窗口里三项都打绿勾、提示「会员登录态已同步」后，在页面粘贴汽水音乐分享链接 → 选音质 → 点「下载这首歌」；文件保存在 `%USERPROFILE%\Music\汽水音乐下载\`（窗口里的「打开下载文件夹」也能定位）。
+   提醒用户：**关闭程序窗口会退出程序并停止服务**；想继续用就最小化，或从托盘图标重新打开控制面板。
 
 5. **可选：端到端验证下载（用用户自己的分享链接）**
-   ```bat
-   cd /d D:\qishui-downloader
-   node scripts\cli.js "<分享链接或分享文案>" -q lossless --json
+   ```powershell
+   & "$env:LOCALAPPDATA\qishui-downloader\node\node.exe" D:\qishui-downloader\scripts\cli.js "<分享链接或分享文案>" -q lossless --json
    ```
    退出码：`0` 成功；`1` 失败（看 stderr / JSON 的 `error`）；`2` 仅下到 29 秒试听片段（登录态未生效或该曲需会员）
    输出 JSON 字段：`ok, trackId, name, artist, album, quality, preview, duration, size, file`
+
+## 程序窗口的状态（便于远程判断进度）
+
+| 窗口显示 | 含义 |
+|---|---|
+| 正在检查运行环境 / 正在下载运行环境（带进度条） | 首次启动准备 Node.js 22，等它完成即可 |
+| 正在启动本地服务 | 正在拉起 `server/server.js` |
+| 一切就绪 + 绿色横幅「会员登录态已同步」 | 完全就绪，可直接下载 VIP 无损 |
+| 准备就绪 + 橙色横幅「还差一步：同步会员登录态」 | 服务正常，但未同步登录态（免费歌曲可下，VIP 只有 29 秒试听） |
+| 本地服务已停止 | 用户点了停止服务或服务异常退出，点「启动服务」恢复 |
+| 启动失败（红色横幅带原因） | 看横幅文字与 `server.log`；点「重试」重新检测 |
 
 ## 关键路径
 
 | 内容 | 位置 |
 |---|---|
+| 桌面程序 | `D:\qishui-downloader\汽水音乐下载助手.exe` |
 | 服务日志 | `%APPDATA%\qishui-downloader\server.log` |
 | 登录态 Cookie | `%APPDATA%\qishui-downloader\cookie.txt`（含 `sessionid`，属敏感信息，不要外传/上传） |
 | 设备身份 | `%APPDATA%\qishui-downloader\device.json` |
@@ -71,16 +103,13 @@
 ## 目录结构
 
 ```
-一键启动.bat / 一键下载.bat / 同步登录态.bat / 停止助手.bat   用户入口
-scripts/launcher.js     交互式启动器（start / download / sync / stop）
-scripts/cli.js          命令行客户端（下载、--sync、--status、--json、-q、-o）
-scripts/ensure-node.ps1 自动定位/下载 Node 22+
-scripts/find-node.bat   解析 NODE_EXE 环境变量
-scripts/run-server.bat  供启动器开最小化窗口跑服务
+汽水音乐下载助手.exe    桌面程序（用户入口：自动装环境 + 启动服务 + 状态显示 + 同步登录态）
+launcher/               桌面程序 C# 源码（QishuiLauncher.csproj / MainForm.cs / Engine.cs；build.cmd 可重新编译）
 server/server.js        本地服务（HTTP API + 签名取流 + 队列 + 静态页面）
 server/luna_core.js     CENC 解密 + FLAC/M4A 标签与封面写入
 server/native/          bdms.node、device.node、metasecml.dll（取自用户本机客户端）
 ui/                     下载页面（index.html / style.css / app.js / web.css / icons）
+scripts/cli.js          命令行客户端（下载、--sync、--status、--json、-q、-o）
 ```
 
 ## HTTP API（127.0.0.1:18900）
@@ -105,26 +134,27 @@ ui/                     下载页面（index.html / style.css / app.js / web.css
 
 | 现象 | 处理 |
 |---|---|
-| 双击 `.bat` 闪退 / 被 SmartScreen 或杀软拦截 | `Unblock-File`（见上）；或从 cmd 运行 `.bat` 看输出；把 `D:\qishui-downloader` 加入杀软信任目录 |
-| Node 自动下载失败 | 手动安装 Node.js 22 LTS（`winget install OpenJS.NodeJS.LTS`），脚本会自动识别 PATH 里的 node |
-| 端口 18900 被占用 | 设 `QISHUI_PORT=<端口>` 后重启服务；访问对应端口的 `/` |
-| 同步报「Cookies 库被占用」 | 客户端仍在运行（含托盘），`taskkill /IM SodaMusic.exe /F` 后重试 |
+| 双击 exe 没反应 / 被 SmartScreen 拦截 | 右键压缩包 → 属性 → 解除锁定后重新解压；SmartScreen 点「更多信息 → 仍要运行」；或 `Unblock-File`（见第 1 步）；把 `D:\qishui-downloader` 加入杀软信任目录 |
+| 窗口停在「正在下载运行环境」很久或失败 | 首次需下载约 30 MB，网络慢属正常；程序会依次尝试 nodejs.org 与 npmmirror 多个版本。一直失败：手动安装 Node.js 22 LTS（`winget install OpenJS.NodeJS.LTS`），再重开程序 |
+| 窗口显示「启动失败」 | 看红色横幅的原因；常见：压缩包解压不完整缺 `server\server.js`；`server\native\` 三个文件被杀软隔离；详细看 `server.log` |
+| 端口 18900 被占用 | 关掉占用进程（可能是残留的 `node.exe`）；或设 `QISHUI_PORT=<端口>` 后重开程序，接口端口随之变化 |
+| 同步报「Cookies 库被占用」 | 客户端仍在运行（含托盘），`taskkill /IM SodaMusic.exe /F` 后再同步 |
 | 同步报「缺少 sessionid」 | 客户端未登录汽水账号，请用户先登录 |
 | 下载只有 29 秒 / `preview=true` | 登录态未生效：重新执行第 3 步；确认 `session.count > 0` |
 | 报签名错误、空流、`未找到签名原生模块` | 检查 `server/native/` 三个文件是否存在（被删时服务会去 `QISHUI_CLIENT_DIR` 或默认安装目录找）；客户端升级后把新版 `resources\app.asar.unpacked\` 下的 `bdms.node`、`device.node`、`metasecml.dll` 复制覆盖到 `server/native/` 并重启服务 |
 | 页面打不开但 ping 正常 | 让用户刷新 `http://127.0.0.1:18900/`；确认 `ui/` 目录完整 |
+| 窗口消失了但服务还在跑 | 用户最小化或在托盘里；托盘图标双击可唤回窗口。要彻底退出：托盘右键 → 退出，或关闭窗口 |
 | 其它异常 | 读 `%APPDATA%\qishui-downloader\server.log` 尾部；用 `scripts/cli.js --status` 查状态 |
 
 ## 停止服务
 
-```bat
-cd /d D:\qishui-downloader
-node scripts\cli.js --status
-curl -X POST http://127.0.0.1:18900/api/quit
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18900/api/quit -ContentType 'application/json' -Body '{}'
 ```
-或双击 `停止助手.bat` / 关掉标题为「汽水音乐下载助手」的最小化窗口。
+或让用户：程序窗口里点「停止服务」/ 关闭窗口 / 托盘图标右键 → 退出（关闭窗口与托盘退出都会顺带停掉服务）。
 
 ## 注意
 
 - `cookie.txt`、`device.json` 属于用户隐私，不要打印完整值、不要提交到仓库或发到外部
 - 不要修改 `server/native/` 的二进制文件，也不要绕过汽水服务端的会员校验逻辑
+- 重新编译桌面程序（仅开发者需要）：在 `launcher\` 目录运行 `build.cmd`（需要 .NET SDK 8+ 与 NuGet 包 `Microsoft.NETFramework.ReferenceAssemblies.net472`）

@@ -22,3 +22,7 @@ desktop.ini
 # test outputs
 .tmp-*/
 dist/
+
+# launcher build output
+launcher/bin/
+launcher/obj/

@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { spawn } = require('child_process');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 try { process.title = '汽水音乐下载助手 - 助手服务（关闭此窗口即停止）'; } catch (e) {}
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const APP_ID = '386088';

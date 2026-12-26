@@ -8,4 +8,6 @@
 *.png binary
 *.jpg binary
 *.node binary
+*.exe binary
+*.ico binary
 *.dll binary

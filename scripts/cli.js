@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 汽水音乐下载助手 —— 命令行客户端（内部工具，由启动器 / 一键下载调用）
+ * 汽水音乐下载助手 —— 命令行客户端（给脚本 / AI Agent 用的高级工具）
  * ------------------------------------------------------------------
  * 用法：
  *   node scripts/cli.js <链接 | 分享文案 | track_id> [-q 音质] [-o 输出目录]
@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const BASE = `http://127.0.0.1:${PORT}`;
 const SERVER_JS = path.join(__dirname, '..', 'server', 'server.js');
@@ -217,7 +217,7 @@ async function cmdDownload(opt) {
       } catch (e) {
         if (!opt.json) {
           console.log('自动同步失败：' + e.message);
-          console.log('提示：请「完全退出」汽水音乐客户端（托盘图标右键 → 退出）后，双击「同步登录态.bat」重试。');
+          console.log('提示：请「完全退出」汽水音乐客户端（托盘图标右键 → 退出）后，在桌面程序里点「同步登录态」重试。');
           console.log('先继续尝试下载：非会员曲目仍可下完整，会员曲目只能拿到约 29 秒试听片段。');
         }
       }
@@ -299,7 +299,7 @@ async function cmdDownload(opt) {
   console.log(`  文件：${final.file}`);
   if (final.preview) {
     console.log('  ⚠ 只下到了试听片段：当前登录态未生效或该曲需要会员。');
-    console.log('    处理：1) 彻底退出汽水客户端  2) 双击「同步登录态.bat」  3) 重新下载。');
+    console.log('    处理：1) 彻底退出汽水客户端  2) 在桌面程序里点「同步登录态」  3) 重新下载。');
     return 2;
   }
   return 0;
