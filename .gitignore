@@ -1,0 +1,24 @@
+# deps / runtime artifacts
+node_modules/
+.profile/
+*.log
+*.tmp
+
+# local secrets / state (never commit)
+cookie.txt
+cookie_meta.json
+device.json
+*.cookie
+*.pem
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+
+# test outputs
+.tmp-*/
+dist/

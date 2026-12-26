@@ -1,0 +1,14 @@
+/* 网页版界面（由 server.js 注入，扩展弹窗中不加载） */
+html {
+  width: auto !important;
+  min-width: 0 !important;
+  background: #e9f0ef;
+}
+body {
+  width: 420px !important;
+  min-width: 420px !important;
+  margin: 26px auto !important;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(16, 60, 54, 0.16), 0 0 0 1px rgba(16, 60, 54, 0.06);
+}

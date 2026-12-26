@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>汽水音乐下载助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="hdr">
+    <img class="logo" src="icons/icon48.png" alt="">
+    <div class="hdr-main">
+      <div class="hdr-title">汽水音乐下载助手</div>
+      <div class="hdr-sub"><span id="svcDot" class="dot dot-off"></span><span id="svcText">正在连接助手服务…</span></div>
+    </div>
+    <span class="ver" id="ver"></span>
+  </header>
+
+  <div id="offline" class="banner hidden">
+    <div class="banner-title">本地助手服务未启动</div>
+    <div class="banner-text">双击项目目录下的 <b>一键启动.bat</b>，保持助手服务运行后点右侧重试。</div>
+    <button id="btnRetry" class="btn small">重试连接</button>
+  </div>
+
+  <main>
+    <section class="card session" id="sessionCard">
+      <div class="row between">
+        <span class="label">会员登录态</span>
+        <span id="sessPill" class="pill pill-gray">未同步</span>
+      </div>
+      <div class="hint" id="sessHint">加载中…</div>
+      <div class="row gap">
+        <button id="btnSync" class="btn ghost">同步客户端登录态</button>
+        <button id="btnClear" class="btn link hidden">清除登录态</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="field-label">歌曲链接 / 分享文案 / track_id</div>
+      <textarea id="input" rows="2" spellcheck="false" placeholder="粘贴汽水音乐分享链接，例如 https://qishui.douyin.com/s/xxxx/"></textarea>
+      <div id="preview" class="preview hidden">
+        <img id="pvCover" class="pv-cover" alt="">
+        <div class="pv-meta">
+          <div id="pvName" class="pv-name"></div>
+          <div id="pvArtist" class="pv-artist"></div>
+          <div id="pvSub" class="pv-sub"></div>
+        </div>
+      </div>
+      <div class="row gap row-download">
+        <select id="quality" title="下载音质">
+          <option value="auto">自动（优先无损）</option>
+          <option value="lossless">无损 FLAC</option>
+          <option value="hi_res">Hi-Res</option>
+          <option value="spatial">空间音频</option>
+          <option value="highest">极高 320k</option>
+          <option value="higher">较高 128k</option>
+          <option value="medium">标准</option>
+        </select>
+        <button id="btnGo" class="btn primary">下载这首歌</button>
+      </div>
+      <div id="msg" class="msg hidden"></div>
+    </section>
+
+    <section class="queue-sec">
+      <div class="row between queue-head">
+        <span class="sec-title">下载记录</span>
+        <button id="btnOpenDir" class="btn link">打开下载目录</button>
+      </div>
+      <div id="queue" class="queue"><div class="empty">暂无下载任务</div></div>
+    </section>
+  </main>
+
+  <footer class="ftr"><span class="ftr-label">输出目录</span><span id="outDir" class="outdir">—</span></footer>
+  <script src="popup.js"></script>
+</body>
+</html>

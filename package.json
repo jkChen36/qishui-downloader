@@ -1,0 +1,17 @@
+{
+  "name": "qishui-downloader",
+  "version": "1.1.0",
+  "private": true,
+  "description": "汽水音乐下载助手：用本机会员登录态下载完整歌曲与无损 FLAC（Windows，Node 22+，零依赖）",
+  "scripts": {
+    "start": "node server/server.js",
+    "ui": "node scripts/launcher.js start",
+    "sync": "node qishui-cli.js --sync",
+    "status": "node qishui-cli.js --status",
+    "check": "node --check server/server.js && node --check server/luna_core.js && node --check qishui-cli.js && node --check scripts/launcher.js && node --check extension/popup.js && node --check extension/content.js && node --check extension/background.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}
