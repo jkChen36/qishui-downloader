@@ -53,7 +53,7 @@ namespace QishuiLauncher
     /// </summary>
     public class Engine
     {
-        public const string AppVersion = "1.3.0";
+        public const string AppVersion = "1.3.1";
         public static readonly string[] FallbackNodeVersions = { "v22.22.0", "v22.20.0", "v22.12.0" };
         public static readonly string[] Mirrors = { "https://nodejs.org/dist", "https://npmmirror.com/mirrors/node" };
 

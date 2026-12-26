@@ -106,8 +106,7 @@
 汽水音乐下载助手.exe    桌面程序（用户入口：自动装环境 + 启动服务 + 状态显示 + 同步登录态）
 launcher/               桌面程序 C# 源码（QishuiLauncher.csproj / MainForm.cs / Engine.cs；build.cmd 可重新编译）
 server/server.js        本地服务（HTTP API + 签名取流 + 队列 + 静态页面）
-server/luna_core.js     CENC 解密 + FLAC/M4A 标签与封面写入
-server/native/          bdms.node、device.node、metasecml.dll（取自用户本机客户端）
+server/luna_core.js     CENC 解密 + FLAC/M4A 标签与封面写入（签名模块运行时从本机客户端读取，缓存在 %APPDATA%\qishui-downloader\native）
 ui/                     下载页面（index.html / style.css / app.js / web.css / icons）
 scripts/cli.js          命令行客户端（下载、--sync、--status、--json、-q、-o）
 ```
@@ -136,12 +135,13 @@ scripts/cli.js          命令行客户端（下载、--sync、--status、--json
 |---|---|
 | 双击 exe 没反应 / 被 SmartScreen 拦截 | 右键压缩包 → 属性 → 解除锁定后重新解压；SmartScreen 点「更多信息 → 仍要运行」；或 `Unblock-File`（见第 1 步）；把 `D:\qishui-downloader` 加入杀软信任目录 |
 | 窗口停在「正在下载运行环境」很久或失败 | 首次需下载约 30 MB，网络慢属正常；程序会依次尝试 nodejs.org 与 npmmirror 多个版本。一直失败：手动安装 Node.js 22 LTS（`winget install OpenJS.NodeJS.LTS`），再重开程序 |
-| 窗口显示「启动失败」 | 看红色横幅的原因；常见：压缩包解压不完整缺 `server\server.js`；`server\native\` 三个文件被杀软隔离；详细看 `server.log` |
+| 窗口显示「启动失败」 | 看红色横幅的原因；常见：压缩包解压不完整缺 `server\server.js`；用户电脑没装汽水音乐客户端（签名组件找不到）；详细看 `server.log` |
 | 端口 18900 被占用 | 关掉占用进程（可能是残留的 `node.exe`）；或设 `QISHUI_PORT=<端口>` 后重开程序，接口端口随之变化 |
 | 同步报「Cookies 库被占用」 | 客户端仍在运行（含托盘），`taskkill /IM SodaMusic.exe /F` 后再同步 |
 | 同步报「缺少 sessionid」 | 客户端未登录汽水账号，请用户先登录 |
 | 下载只有 29 秒 / `preview=true` | 登录态未生效：重新执行第 3 步；确认 `session.count > 0` |
-| 报签名错误、空流、`未找到签名原生模块` | 检查 `server/native/` 三个文件是否存在（被删时服务会去 `QISHUI_CLIENT_DIR` 或默认安装目录找）；客户端升级后把新版 `resources\app.asar.unpacked\` 下的 `bdms.node`、`device.node`、`metasecml.dll` 复制覆盖到 `server/native/` 并重启服务 |
+| 报「未找到汽水音乐客户端组件」 | 先确认已安装汽水音乐 PC 客户端并至少启动过一次；非默认目录用 `QISHUI_CLIENT_DIR=<安装根目录>` 指定，或 `QISHUI_NATIVE=<含 bdms.node/device.node/metasecml.dll 的目录>` 直接指定。程序会自动适配 `<根>\<版本>\resources\app.asar.unpacked` 与 `<根>\Packages\<版本>\app.asar.unpacked` 两种布局 |
+| 报签名错误、空流 | 客户端升级后重启服务即可自动重新拷贝最新组件；仍异常时删除 `%APPDATA%\qishui-downloader\native` 后重启服务 |
 | 页面打不开但 ping 正常 | 让用户刷新 `http://127.0.0.1:18900/`；确认 `ui/` 目录完整 |
 | 窗口消失了但服务还在跑 | 用户最小化或在托盘里；托盘图标双击可唤回窗口。要彻底退出：托盘右键 → 退出，或关闭窗口 |
 | 其它异常 | 读 `%APPDATA%\qishui-downloader\server.log` 尾部；用 `scripts/cli.js --status` 查状态 |
@@ -156,5 +156,5 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18900/api/quit -ContentType
 ## 注意
 
 - `cookie.txt`、`device.json` 属于用户隐私，不要打印完整值、不要提交到仓库或发到外部
-- 不要修改 `server/native/` 的二进制文件，也不要绕过汽水服务端的会员校验逻辑
+- 不要在仓库、发布包或任何地方分发汽水音乐客户端的组件文件；签名模块由程序运行时从用户本机客户端读取，缓存于 `%APPDATA%\qishui-downloader\native`
 - 重新编译桌面程序（仅开发者需要）：在 `launcher\` 目录运行 `build.cmd`（需要 .NET SDK 8+ 与 NuGet 包 `Microsoft.NETFramework.ReferenceAssemblies.net472`）

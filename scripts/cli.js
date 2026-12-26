@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const BASE = `http://127.0.0.1:${PORT}`;
 const SERVER_JS = path.join(__dirname, '..', 'server', 'server.js');

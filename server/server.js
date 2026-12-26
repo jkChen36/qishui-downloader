@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { spawn } = require('child_process');
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 try { process.title = '汽水音乐下载助手 - 助手服务（关闭此窗口即停止）'; } catch (e) {}
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const APP_ID = '386088';
@@ -49,43 +49,105 @@ function log(...args) {
 }
 
 // ---------------- 原生模块定位与加载 ----------------
-function resolveNativeDir() {
-  const FILES = ['bdms.node', 'device.node', 'metasecml.dll'];
-  const ok = dir => FILES.every(f => { try { return fs.statSync(path.join(dir, f)).size > 0; } catch (e) { return false; } });
+// 签名 / 解密用的 bdms.node、device.node、metasecml.dll 不随项目分发：
+// 启动时从本机已安装的汽水音乐客户端目录读取，复制到 %APPDATA%\qishui-downloader\native 后加载。
+const NATIVE_FILES = ['bdms.node', 'device.node', 'metasecml.dll'];
+const NATIVE_CACHE = path.join(CONFIG_DIR, 'native');
 
-  // 1) 插件自带的 native/（从客户端拷贝，独立可用）
+function nativeDirOk(dir) {
+  if (!dir) return false;
+  try {
+    return NATIVE_FILES.every(f => fs.statSync(path.join(dir, f)).size > 0);
+  } catch (e) { return false; }
+}
+
+function copyNative(src, dst) {
+  try {
+    fs.mkdirSync(dst, { recursive: true });
+    for (const f of NATIVE_FILES) fs.copyFileSync(path.join(src, f), path.join(dst, f));
+    return nativeDirOk(dst);
+  } catch (e) { return false; }
+}
+
+// 客户端安装目录候选：用户指定 → 常见安装目录 → 各盘根目录下名字带 soda 的目录
+function clientRoots() {
+  const seen = new Set();
+  const out = [];
+  const add = d => {
+    if (!d) return;
+    const k = d.toLowerCase();
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push(d);
+  };
+  add(process.env.QISHUI_CLIENT_DIR);
+  const local = process.env.LOCALAPPDATA || '';
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  for (const base of [local && path.join(local, 'Programs'), local, pf, pf86]) {
+    if (base) add(path.join(base, 'Soda Music'));
+  }
+  for (const drive of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+    const root = drive + ':\\';
+    let entries = [];
+    try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (e) { continue; }
+    add(path.join(root, 'Soda Music'));
+    for (const de of entries) {
+      if (de.isDirectory() && /soda/i.test(de.name)) add(path.join(root, de.name));
+    }
+  }
+  return out;
+}
+
+// 从一个安装根目录推导出可能存放原生模块的目录（兼容各版本客户端布局）
+function candidateDirs(root) {
+  const out = [];
+  const push = p => { if (p) out.push(p); };
+  push(path.join(root, 'resources', 'app.asar.unpacked'));
+  push(path.join(root, 'app.asar.unpacked'));
+  let entries = [];
+  try { entries = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name); } catch (e) {}
+  for (const name of entries) {
+    push(path.join(root, name, 'resources', 'app.asar.unpacked'));
+    push(path.join(root, name, 'app.asar.unpacked'));
+  }
+  // 新版客户端：<安装根>/Packages/<版本>/app.asar.unpacked
+  try {
+    const pdir = path.join(root, 'Packages');
+    const vers = fs.readdirSync(pdir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort().reverse();
+    for (const v of vers) {
+      push(path.join(pdir, v, 'app.asar.unpacked'));
+      push(path.join(pdir, v, 'resources', 'app.asar.unpacked'));
+    }
+  } catch (e) {}
+  return out;
+}
+
+function resolveNativeDir() {
+  // 1) 开发目录里自带的 native/（发布包不含）
   const bundled = path.join(__dirname, 'native');
-  if (ok(bundled)) return bundled;
+  if (nativeDirOk(bundled)) return bundled;
 
   // 2) 环境变量指定
-  if (process.env.QISHUI_NATIVE && ok(process.env.QISHUI_NATIVE)) return process.env.QISHUI_NATIVE;
+  if (process.env.QISHUI_NATIVE && nativeDirOk(process.env.QISHUI_NATIVE)) return process.env.QISHUI_NATIVE;
 
-  // 3) 扫描本机汽水音乐客户端安装目录（取最高版本）
-  const roots = [
-    process.env.QISHUI_CLIENT_DIR,
-    'D:\\Soda Music', 'C:\\Soda Music', 'E:\\Soda Music',
-    'C:\\Program Files\\Soda Music', 'C:\\Program Files (x86)\\Soda Music',
-    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Soda Music') : '',
-  ].filter(Boolean);
-  for (const root of roots) {
-    try {
-      if (!fs.existsSync(root)) continue;
-      const cands = [];
-      for (const name of fs.readdirSync(root)) {
-        const p = path.join(root, name, 'resources', 'app.asar.unpacked');
-        if (ok(p)) cands.push(p);
-      }
-      const plain = path.join(root, 'resources', 'app.asar.unpacked');
-      if (ok(plain)) cands.push(plain);
-      if (cands.length) return cands.sort().pop();
-    } catch (e) {}
+  // 3) 运行时从本机汽水音乐客户端读取，缓存到应用自己的目录再加载
+  for (const root of clientRoots()) {
+    for (const dir of candidateDirs(root)) {
+      if (!nativeDirOk(dir)) continue;
+      if (copyNative(dir, NATIVE_CACHE)) return NATIVE_CACHE;
+      return dir;
+    }
   }
+
+  // 4) 客户端文件被清理时，退回上次缓存
+  if (nativeDirOk(NATIVE_CACHE)) return NATIVE_CACHE;
   return null;
 }
 
 const NATIVE = resolveNativeDir();
 if (!NATIVE) {
-  console.error('未找到签名原生模块（bdms.node / device.node / metasecml.dll）。请确认插件 server/native/ 完整，或已安装汽水音乐客户端。');
+  console.error('未找到汽水音乐客户端组件（bdms.node / device.node / metasecml.dll）。请先安装并登录汽水音乐 PC 客户端后重试。');
   process.exit(1);
 }
 try { process.chdir(NATIVE); } catch (e) {}
