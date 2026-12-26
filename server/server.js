@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * 汽水音乐下载助手 —— 本地助手服务（供浏览器扩展调用）
+ * 汽水音乐下载助手 —— 本地助手服务（供网页面板 / 命令行调用）
  * ------------------------------------------------------------------
- * 链路：浏览器扩展 → 本服务(127.0.0.1:18900) → 签名器(bdms.node) → track_v2
+ * 链路：网页面板 / 命令行 → 本服务(127.0.0.1:18900) → 签名器(bdms.node) → track_v2
  *       → 选档 → spade 密钥(device.node) → 下载加密流 → CENC 解密 + 标签内嵌 → 落盘
  *
  * 会员登录态：从本机汽水音乐客户端的 Cookies 库提取（DPAPI + AES-GCM）。
@@ -21,7 +21,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { spawn } = require('child_process');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 try { process.title = '汽水音乐下载助手 - 助手服务（关闭此窗口即停止）'; } catch (e) {}
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const APP_ID = '386088';
@@ -567,8 +567,8 @@ function openInExplorer(target) {
   });
 }
 
-// ---------------- 网页版界面（直接复用扩展弹窗，无需装扩展） ----------------
-const EXT_DIR = path.join(__dirname, '..', 'extension');
+// ---------------- 网页版界面（ui/ 目录下的静态页面） ----------------
+const EXT_DIR = path.join(__dirname, '..', 'ui');
 const STATIC_MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -580,9 +580,9 @@ const STATIC_MIME = {
 
 function serveWebUi(res, req) {
   let html;
-  try { html = fs.readFileSync(path.join(EXT_DIR, 'popup.html'), 'utf8'); }
+  try { html = fs.readFileSync(path.join(EXT_DIR, 'index.html'), 'utf8'); }
   catch (e) { return sendJson(res, 500, { ok: false, error: '找不到界面文件：' + e.message }, req); }
-  // 作为整页显示时套一层居中样式（扩展弹窗里不加载）
+  // 套一层整页居中样式
   html = html.replace('</head>', '  <link rel="stylesheet" href="/web.css">\n</head>');
   const buf = Buffer.from(html, 'utf8');
   res.writeHead(200, {
@@ -616,14 +616,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, name: 'qishui-downloader-helper', version: VERSION, ui: true }, req);
     }
 
-    // 网页版界面：浏览器访问 http://127.0.0.1:18900/ 即可直接使用，无需安装扩展
+    // 网页版界面：浏览器访问 http://127.0.0.1:18900/ 即可直接使用
     if (req.method === 'GET' && (p === '/' || p === '/ui' || p === '/index.html')) {
       return serveWebUi(res, req);
     }
     if (req.method === 'GET' && p === '/web.css') {
       return serveStaticFile(res, req, 'web.css');
     }
-    if (req.method === 'GET' && (p === '/popup.css' || p === '/popup.js')) {
+    if (req.method === 'GET' && (p === '/style.css' || p === '/app.js')) {
       return serveStaticFile(res, req, p.slice(1));
     }
     if (req.method === 'GET' && /^\/icons\/[a-z0-9_.-]+\.png$/i.test(p)) {

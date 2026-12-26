@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * 汽水音乐下载助手 —— 纯命令行客户端（不依赖浏览器 / 扩展）
+ * 汽水音乐下载助手 —— 命令行客户端（内部工具，由启动器 / 一键下载调用）
  * ------------------------------------------------------------------
  * 用法：
- *   node qishui-cli.js <链接 | 分享文案 | track_id> [-q 音质] [-o 输出目录]
- *   node qishui-cli.js --status
- *   node qishui-cli.js --sync
+ *   node scripts/cli.js <链接 | 分享文案 | track_id> [-q 音质] [-o 输出目录]
+ *   node scripts/cli.js --status
+ *   node scripts/cli.js --sync
  *
  * 原理：本脚本只是「本地助手服务 server.js」的一个命令行前端。
  *  - 如果 18900 端口的助手没在跑，会自动在后台拉起它，用完（默认）自动关闭；
- *  - 真正干活的是 server.js（签名取流 + 解密 + 写标签），和浏览器扩展是同一套。
+ *  - 真正干活的是 server.js（签名取流 + 解密 + 写标签），和网页面板是同一套。
  */
 'use strict';
 
@@ -18,10 +18,10 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const BASE = `http://127.0.0.1:${PORT}`;
-const SERVER_JS = path.join(__dirname, 'server', 'server.js');
+const SERVER_JS = path.join(__dirname, '..', 'server', 'server.js');
 const QUALITIES = ['auto', 'lossless', 'hi_res', 'spatial', 'highest', 'higher', 'medium'];
 const QLABEL = {
   lossless: '无损 FLAC', hi_res: 'Hi-Res', spatial: '空间音频',
@@ -31,7 +31,7 @@ const QLABEL = {
 const HELP = `汽水音乐下载助手 CLI v${VERSION}
 
 用法：
-  qishui-cli <分享链接 | 分享文案 | track_id> [选项]
+  node scripts/cli.js <分享链接 | 分享文案 | track_id> [选项]
 
 选项：
   -q, --quality <档位>   音质：auto(默认,优先无损) | lossless | hi_res | spatial | highest | higher | medium
@@ -43,10 +43,10 @@ const HELP = `汽水音乐下载助手 CLI v${VERSION}
   -h, --help             显示本帮助
 
 示例：
-  qishui-cli "https://qishui.douyin.com/s/i4MsmHCC/"
-  qishui-cli 7325454404593567745 -q lossless
-  qishui-cli --sync
-  qishui-cli --status
+  node scripts/cli.js "https://qishui.douyin.com/s/i4MsmHCC/"
+  node scripts/cli.js 7325454404593567745 -q lossless
+  node scripts/cli.js --sync
+  node scripts/cli.js --status
 `;
 
 // ---------------- 参数解析 ----------------
@@ -132,7 +132,7 @@ async function ensureServer(opt) {
   const env = Object.assign({}, process.env);
   if (opt.out) env.QISHUI_OUTDIR = path.resolve(opt.out);
   const child = spawn(process.execPath, [SERVER_JS], {
-    cwd: path.join(__dirname, 'server'),
+    cwd: path.join(__dirname, '..', 'server'),
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
@@ -144,7 +144,7 @@ async function ensureServer(opt) {
     await sleep(400);
     if (await ping()) return { started: true };
   }
-  fail('后台助手服务启动失败（25 秒内未就绪）。请尝试直接双击 启动助手.bat 查看报错。');
+  fail('后台助手服务启动失败（25 秒内未就绪）。请查看日志：' + path.join(process.env.APPDATA || '', 'qishui-downloader', 'server.log'));
 }
 
 async function stopServer() {
@@ -299,7 +299,7 @@ async function cmdDownload(opt) {
   console.log(`  文件：${final.file}`);
   if (final.preview) {
     console.log('  ⚠ 只下到了试听片段：当前登录态未生效或该曲需要会员。');
-    console.log('    处理：1) 彻底退出汽水客户端  2) 运行 qishui-cli --sync  3) 重新下载。');
+    console.log('    处理：1) 彻底退出汽水客户端  2) 双击「同步登录态.bat」  3) 重新下载。');
     return 2;
   }
   return 0;

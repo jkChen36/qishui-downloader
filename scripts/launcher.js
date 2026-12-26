@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 汽水音乐下载助手 —— 交互式启动器（给 一键启动.bat / 一键下载.bat / 同步登录态.bat / 扩展模式.bat 共用）
+ * 汽水音乐下载助手 —— 交互式启动器（给 一键启动.bat / 一键下载.bat / 同步登录态.bat / 停止助手.bat 共用）
  * 所有中文提示都从这里输出，批处理只做 ASCII 壳，避免 cmd 代码页导致乱码。
  */
 'use strict';
@@ -14,7 +14,7 @@ const readline = require('readline');
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.QISHUI_PORT || 18900);
 const BASE = `http://127.0.0.1:${PORT}`;
-const CLI = path.join(ROOT, 'qishui-cli.js');
+const CLI = path.join(__dirname, 'cli.js');
 const SERVER = path.join(ROOT, 'server', 'server.js');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -68,7 +68,7 @@ async function ensureServer() {
     await sleep(400);
     if (await ping()) return { started: true };
   }
-  throw new Error('助手服务启动超时（25 秒）。可以双击「启动助手.bat」查看详细报错');
+  throw new Error('助手服务启动超时（25 秒）。请查看日志：' + path.join(process.env.APPDATA || '', 'qishui-downloader', 'server.log'));
 }
 
 function openUrl(url) {
@@ -182,55 +182,6 @@ async function cmdSync() {
   } finally { rl.close(); }
 }
 
-// ---------------- 子命令：extension ----------------
-function findBrowser() {
-  const pf = process.env.ProgramFiles || 'C:\\Program Files';
-  const pf86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
-  const local = process.env.LOCALAPPDATA || '';
-  const cands = [
-    path.join(pf86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-    path.join(pf, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
-    path.join(local, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-    path.join(pf, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-    path.join(pf86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
-  ];
-  return cands.find(p => { try { return fs.existsSync(p); } catch (e) { return false; } }) || '';
-}
-
-async function cmdExtension() {
-  banner('汽水音乐下载助手 · 扩展模式', '使用独立浏览器配置自动加载扩展，不影响日常浏览器，也不用开发者模式');
-  await ensureServer();
-
-  const browser = findBrowser();
-  if (!browser) {
-    console.error('没找到 Edge 或 Chrome 浏览器。');
-    console.error('可以改用「一键启动.bat」的网页版界面，或参考 README 手动加载扩展。');
-    process.exitCode = 1;
-    return;
-  }
-  const profile = path.join(process.env.LOCALAPPDATA || path.join(ROOT, '.profile'), 'qishui-downloader', 'browser-profile');
-  fs.mkdirSync(profile, { recursive: true });
-  const ext = path.join(ROOT, 'extension');
-  console.log('正在启动独立浏览器窗口（首次启动稍慢）...');
-  if (!process.env.QISHUI_NO_BROWSER) {
-    spawn(browser, [
-      `--user-data-dir=${profile}`,
-      `--load-extension=${ext}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      BASE + '/',
-    ], { detached: true, stdio: 'ignore' }).unref();
-  }
-  await sleep(600);
-  console.log('');
-  console.log('完成！弹出的浏览器窗口已自动加载扩展：');
-  console.log('  · 页面里的下载面板：粘贴链接即可下载');
-  console.log('  · 工具栏「汽水音乐下载助手」图标：打开弹窗');
-  console.log('  · 打开任意汽水音乐分享页：右上角出现「下载这首歌」浮窗');
-  console.log('');
-  console.log('关闭这个浏览器窗口只是关界面；后台助手服务可用「停止助手.bat」停止。');
-}
-
 // ---------------- 子命令：stop / status ----------------
 async function cmdStop() {
   try {
@@ -249,10 +200,9 @@ const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0
   if (cmd === 'start') await cmdStart();
   else if (cmd === 'download') await cmdDownload();
   else if (cmd === 'sync') await cmdSync();
-  else if (cmd === 'extension') await cmdExtension();
   else if (cmd === 'stop') await cmdStop();
   else {
-    console.log('用法: node scripts/launcher.js <start|download|sync|extension|stop>');
+    console.log('用法: node scripts/launcher.js <start|download|sync|stop>');
     process.exitCode = 1;
   }
 })().catch(e => {

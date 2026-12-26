@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <title>汽水音乐下载助手</title>
-  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="hdr">
     <img class="logo" src="icons/icon48.png" alt="">
     <div class="hdr-main">
       <div class="hdr-title">汽水音乐下载助手</div>
-      <div class="hdr-sub"><span id="svcDot" class="dot dot-off"></span><span id="svcText">正在连接助手服务…</span></div>
+      <div class="hdr-sub"><span id="svcDot" class="dot dot-off"></span><span id="svcText">正在连接…</span></div>
     </div>
     <span class="ver" id="ver"></span>
   </header>
 
   <div id="offline" class="banner hidden">
-    <div class="banner-title">本地助手服务未启动</div>
-    <div class="banner-text">双击项目目录下的 <b>一键启动.bat</b>，保持助手服务运行后点右侧重试。</div>
+    <div class="banner-title">后台服务未启动</div>
+    <div class="banner-text">双击项目目录下的 <b>一键启动.bat</b>，等后台服务启动后点右侧重试。</div>
     <button id="btnRetry" class="btn small">重试连接</button>
   </div>
 
@@ -35,7 +35,7 @@
     </section>
 
     <section class="card">
-      <div class="field-label">歌曲链接 / 分享文案 / track_id</div>
+      <div class="field-label">歌曲链接 / 分享文案</div>
       <textarea id="input" rows="2" spellcheck="false" placeholder="粘贴汽水音乐分享链接，例如 https://qishui.douyin.com/s/xxxx/"></textarea>
       <div id="preview" class="preview hidden">
         <img id="pvCover" class="pv-cover" alt="">
@@ -70,6 +70,6 @@
   </main>
 
   <footer class="ftr"><span class="ftr-label">输出目录</span><span id="outDir" class="outdir">—</span></footer>
-  <script src="popup.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

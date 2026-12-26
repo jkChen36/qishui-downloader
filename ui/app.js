@@ -1,4 +1,4 @@
-// 汽水音乐下载助手 —— 弹窗逻辑
+// 汽水音乐下载助手 —— 网页面板逻辑
 'use strict';
 
 const API = ((location.protocol === 'http:' || location.protocol === 'https:') && location.hostname === '127.0.0.1')
@@ -14,7 +14,7 @@ async function api(path, method, body) {
   if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   let resp;
   try { resp = await fetch(API + path, opt); }
-  catch (e) { throw new Error('未连接到本地助手服务（127.0.0.1:18900），请先双击运行「一键启动.bat」'); }
+  catch (e) { throw new Error('未连接到后台服务，请先双击运行「一键启动.bat」'); }
   let data = null;
   try { data = await resp.json(); } catch (e) {}
   if (!resp.ok || !data || data.ok === false) throw new Error((data && data.error) || ('HTTP ' + resp.status));
@@ -61,7 +61,7 @@ function applyStatus(st) {
   state.connected = true;
   state.status = st;
   $('svcDot').className = 'dot dot-on';
-  $('svcText').textContent = '助手服务已连接 · 127.0.0.1:' + st.port;
+  $('svcText').textContent = '后台服务已连接';
   $('ver').textContent = 'v' + st.version;
   $('offline').classList.add('hidden');
   $('outDir').textContent = st.outDir || '';
@@ -91,11 +91,11 @@ function applyStatus(st) {
 function applyOffline(err) {
   state.connected = false;
   $('svcDot').className = 'dot dot-off';
-  $('svcText').textContent = '助手服务未启动';
+  $('svcText').textContent = '后台服务未启动';
   $('offline').classList.remove('hidden');
   $('btnSync').disabled = true;
   $('btnGo').disabled = true;
-  if (err) $('offline').querySelector('.banner-text').textContent = '双击项目目录下的「一键启动.bat」，保持助手服务运行后点「重试连接」。';
+  if (err) $('offline').querySelector('.banner-text').textContent = '双击项目目录下的「一键启动.bat」，等后台服务启动后点「重试连接」。';
 }
 
 async function refreshStatus() {
@@ -146,7 +146,7 @@ function renderQueue(items) {
     const subParts = [];
     if (t.artist) subParts.push(t.artist);
     if (t.status === 'done' && t.quality) subParts.push(LABEL[t.quality] || t.quality);
-    sub.textContent = subParts.join(' · ') || ('track_id ' + t.trackId);
+    sub.textContent = subParts.join(' · ');
     main.appendChild(sub);
 
     const statusEl = document.createElement('div');
@@ -211,7 +211,7 @@ async function lookupPreview() {
 
 async function onGo() {
   const val = $('input').value.trim();
-  if (!val) { setMsg('请先粘贴汽水音乐分享链接、分享文案或 track_id', 'warn'); return; }
+  if (!val) { setMsg('请先粘贴汽水音乐分享链接或分享文案', 'warn'); return; }
   if (state.busyGo) return;
   state.busyGo = true;
   $('btnGo').disabled = true;
